@@ -573,8 +573,23 @@ function verifyLicense(email){
    plain ("buy-click") and with the source ("buy-click.wl3"), so every channel can be followed down to the buy button. */
 var GC_CODE = 'bakeday';
 function cleanVia(v){ return String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20); }
+/* Bulk-list letters (11-30): each recipient gets ?via=bdb0001 and ?via=bdb0001-s to pass on. via-<code> keeps the full code (the ledger reads it);
+   funnel copies use the group: bdbl = a recipient, bdbs = someone they passed it to. The recipient opening their own -s link fires no via; if
+   they opened -s first and their own link later in the same browser, unshare-<code> takes that share back. */
+var VIA_EV = '', UNSHARE = '';
 var SRC = (function(){ try{
-  var q = new URLSearchParams(location.search), v = cleanVia(q.get('via')) || (q.get('a') ? 'aff' : '');
+  var q = new URLSearchParams(location.search), v = VIA_EV = cleanVia(q.get('via')), m = /^(bdb\d{4})(-s)?$/.exec(v);
+  if(m){
+    var seen = [], shared = [];
+    try{ seen = JSON.parse(localStorage.getItem('bd.vias') || '[]'); shared = JSON.parse(localStorage.getItem('bd.shared') || '[]'); }catch(e){}
+    if(!Array.isArray(seen)) seen = []; if(!Array.isArray(shared)) shared = [];
+    var mine = m[2] && seen.indexOf(m[1]) >= 0;
+    if(!m[2] && seen.indexOf(m[1]) < 0){ localStorage.setItem('bd.vias', JSON.stringify(seen.concat(m[1]).slice(-20))); if(shared.indexOf(m[1]) >= 0) UNSHARE = m[1]; }
+    if(mine) VIA_EV = '';
+    if(m[2] && !mine && shared.indexOf(m[1]) < 0) localStorage.setItem('bd.shared', JSON.stringify(shared.concat(m[1]).slice(-20)));
+    v = m[2] && !mine ? 'bdbs' : 'bdbl';
+  }
+  v = v || (q.get('a') ? 'aff' : '');
   if(v){ localStorage.setItem('bd.src', JSON.stringify({v: v, t: Date.now()})); return v; }
   var o = JSON.parse(localStorage.getItem('bd.src') || 'null');   // last source seen on this device, kept 30 days
   return o && Date.now() - o.t < 30 * 864e5 ? o.v : '';
@@ -1014,7 +1029,8 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
 (function(){
   var q = new URLSearchParams(location.search);
   var via = cleanVia(q.get('via')), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
-  if(via) gcCount('via-' + via);
+  if(UNSHARE) gcCount('unshare-' + UNSHARE);
+  if(VIA_EV) gcCount('via-' + VIA_EV);
   /* ?via=selftest: fire every funnel event once, plain + ".selftest", so delivery can be checked from a real browser on the laptop
      (GoatCounter filters server browsers). marketing/ledger.py takes each ".selftest" copy back out of the plain count. */
   if(via === 'selftest') setTimeout(function(){ Object.keys(FUNNEL_EV).forEach(function(n, i){ setTimeout(function(){ gcCount(n); setTimeout(function(){ gcCount(n + '.selftest'); }, 1250); }, i * 2500); }); }, 1500);
