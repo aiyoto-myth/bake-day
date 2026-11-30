@@ -326,7 +326,8 @@ function example(){
   return s;
 }
 var S = blank();
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+var SYNC = null;
+function save(){ if(SYNC && !SYNC.ok()) return; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} if(SYNC) SYNC.saved(); }
 function load(){
   try{ var t = localStorage.getItem(KEY); if(!t) return false; var o = JSON.parse(t); if(!o || o.v !== 1 || !Array.isArray(o.breads)) return false;
     var b = blank(); o.lev = Object.assign(b.lev, o.lev || {}); o.day = Object.assign(b.day, o.day || {}); S = Object.assign(b, o); if(!S.levx || typeof S.levx !== 'object') S.levx = {};
@@ -338,8 +339,9 @@ function load(){
 /* Typed numbers: "5,5" is 5.5 (comma decimals); "1,000", "12,500" and "1.000" are thousands. */
 function num(v){
   var t = String(v == null ? '' : v).trim().replace(/\s+/g, '');
-  if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
-  else if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');   // 1.000 / 12.500,5 else t = t.replace(',', '.');
+  if(/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
+  else if(/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');   // 1.000 / 12.500,5
+  else t = t.replace(',', '.');   // 5,5
   var x = parseFloat(t); return isFinite(x) ? x : 0;
 }
 function pos(v){ var x = num(v); return x > 0 ? x : 0; }
@@ -542,7 +544,7 @@ var PRICE = '$9';
 /* 11-25 (attack fix #6, user approved): gift codes are checked by app-bizz-api; their fingerprints are no longer in this
    page, so they can't be cracked offline. giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
 var GIFT_OK = {};
-function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ return r.json(); }).then(function(j){ GIFT_OK[h] = !!(j && j.ok && j.valid); return GIFT_OK[h]; }, function(){ return false; }); }
+function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(!j || !j.ok) throw new Error('bad reply'); GIFT_OK[h] = !!j.valid; return GIFT_OK[h]; }); }   // rejects when the check itself failed: that is not "wrong code"
 var GIFT_SHA256 = { indexOf: function(h){ return GIFT_OK[h] ? 0 : -1; }, some: function(){ return true; }, length: 1 };
 var PRO = {key: '', kind: ''};
 function loadPro(){ try{ var t = localStorage.getItem(PROKEY); if(t) PRO = Object.assign(PRO, JSON.parse(t)); }catch(e){} }
@@ -783,6 +785,16 @@ function sheetText(P){
 
 /* ---------- render: Pro ---------- */
 function getDays(){ try{ return JSON.parse(localStorage.getItem(DAYSKEY) || '[]'); }catch(e){ return []; } }
+function hasOwn(){ return !S.example && (S.breads.length > 1 || S.breads.some(function(b){ return num(b.count) > 0 || (b.name || '').trim() || b.ing.some(function(g){ return String(g.a == null ? '' : g.a).trim() !== ''; }); })); }
+/* what a plan says, to see if anything is unsaved: not the clock style, not feed settings of a levain no recipe uses */
+function planSig(o){
+  var b = blank(), day = Object.assign({}, b.day, o.day), used = {}, lx = {};
+  (o.breads || []).forEach(function(x){ (x.ing || []).forEach(function(g){ if(g.k === 'levain') used[levKey(g.n)] = 1; }); });
+  Object.keys(o.levx || {}).sort().forEach(function(k){ if(used[k]) lx[k] = o.levx[k]; });
+  delete day.clock;
+  return JSON.stringify([(o.breads || []).map(function(x){ return [x.name, String(x.portion), String(x.count), (x.ing || []).map(function(g){ return [g.n, String(g.a), g.k]; })]; }), String(o.waste), Object.assign({}, b.lev, o.lev), lx, day]);
+}
+function unsaved(){ if(!hasOwn()) return false; var m = planSig(S); return !getDays().some(function(x){ return x && x.data && planSig(x.data) === m; }); }
 function setDays(d){ try{ localStorage.setItem(DAYSKEY, JSON.stringify(d)); return true; }catch(e){ return false; } }
 function renderPro(){
   var el = $('proSec'), h = '';
@@ -795,10 +807,11 @@ function renderPro(){
     var ds = getDays();
     h += '<div class="days">' + (ds.length ? ds.map(function(d, i){ return '<div class="d"><b>' + esc(d.title) + '</b><span class="num" style="font-size:13px">' + esc(d.saved) + '</span><button class="btn small" type="button" data-openday="' + i + '">Open</button><button class="btn small ghost" type="button" data-delday="' + i + '">Delete</button></div>'; }).join('') : '<p class="hint">Nothing saved yet. Save each bake you run (Tuesday pickups, Friday market) and switch between them.</p>') + '</div>';
     h += '<p class="actnote" id="dayNote"></p>';
+    h += '<p class="hint">Everything here is saved on this device only, and a browser can clear it. Now and then, <a href="https://samsbench.com/my/#backup">download a backup file</a>.</p>';
   } else {
     var url = buyUrl();
     h += '<h2 id="hPro">Bake Day Pro' + (PRICE ? ' <span class="price">' + esc(PRICE) + '</span>' : '') + '</h2>';
-    h += '<p class="lead" style="margin:4px 0 0">One payment, no subscription.</p><ul><li><b>As many breads as you bake.</b> Free stops at ' + FREE_BREADS + '.</li><li><b>Paste your orders</b> from Hotplate, a form or your notes, and the counts fill themselves in.</li><li><b>Save each bake day</b> (Tuesday pickups, Friday market) and switch between them.</li><li>No “made with” line on your printed sheet.</li></ul>';
+    h += '<p class="lead" style="margin:4px 0 0">One payment, no subscription.</p><ul><li><b>As many breads as you bake.</b> Free stops at ' + FREE_BREADS + '.</li><li><b>Paste your orders</b> from Hotplate, a form or your notes, and the counts fill themselves in.</li><li><b>Save each bake day</b> (Tuesday pickups, Friday market) on this device and switch between them. <a href="https://samsbench.com/my/#backup">Back them up to a file</a>.</li><li>No “made with” line on your printed sheet.</li></ul>';
     h += url ? '<p><a class="btn primary" data-buy="1" href="' + esc(url) + '" rel="noopener">Get Pro' + (PRICE ? ' for ' + esc(PRICE) : '') + '</a></p>' : '<p class="hint">Pro opens soon. Got a gift code? Enter it below.</p>';
     h += '<div class="row" style="margin-top:14px"><div><label class="f" for="licKey">Got a gift code, or already bought? Enter the code, or the email you paid with</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@bakery.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="actnote" id="licNote" aria-live="polite"></p>';
   }
@@ -942,8 +955,7 @@ document.addEventListener('click', function(e){
   var t = e.target.closest('button,a'); if(!t) return;
   var d = t.dataset;
   if(t.id === 'btnHeroExample' || t.id === 'btnEmptyEx'){
-    var hasOwn = !S.example && (S.breads.length > 1 || S.breads.some(function(b){ return num(b.count) > 0 || (b.name || '').trim() || b.ing.some(function(g){ return String(g.a == null ? '' : g.a).trim() !== ''; }); }));
-    if(hasOwn && !confirm('Replace your breads with the example? Your own numbers will be lost.')) return;
+    if(hasOwn() && !confirm('Replace your breads with the example? Your own numbers will be lost.')) return;
     S = example(); save(); track('example'); renderAll(); toast('Example bakery loaded');
     if(window.matchMedia('(max-width:1060px)').matches) $('breadsSec').scrollIntoView({behavior: 'smooth'});
     return;
@@ -969,7 +981,8 @@ document.addEventListener('click', function(e){
     if(k.indexOf('@') < 0){
       checkGift(k).then(function(ok){ t.disabled = false;
         if(ok){ PRO.key = 'gift:' + k.toUpperCase().replace(/\s+/g, ''); PRO.kind = 'lifetime'; savePro(); track('pro-unlocked-gift'); renderAll(); toast('Pro unlocked'); }
-        else { track('unlock-fail'); gcCount('unlock-fail-gift'); } if(!ok) $('licNote').textContent = 'That gift code was not recognised. Check the spelling, or enter the email you paid with.'; });
+        else { track('unlock-fail'); gcCount('unlock-fail-gift'); } if(!ok) $('licNote').textContent = 'That gift code was not recognised. Check the spelling, or enter the email you paid with.';
+      }, function(){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); $('licNote').textContent = 'Could not check the code right now. That says nothing about your code: try again in a few minutes.'; });
       return;
     }
     verifyLicense(k.toLowerCase()).then(function(j){ t.disabled = false;
@@ -1000,11 +1013,12 @@ document.addEventListener('click', function(e){
   if(t.id === 'btnSaveDay'){
     var title = ($('dayName').value || '').trim() || fullDate(), ds = getDays(), idx = -1;
     ds.forEach(function(x, i){ if(x.title === title) idx = i; });
+    if(idx >= 0 && ds[idx].data && planSig(ds[idx].data) !== planSig(S) && !confirm('You already saved "' + title + '" on ' + ds[idx].saved + '. Replace it? The numbers saved under that name are lost. (Cancel to type another name.)')) return;
     var rec = {title: title, saved: isoDate(new Date()), data: JSON.parse(JSON.stringify(S))};
     if(idx >= 0) ds[idx] = rec; else ds.unshift(rec);
     var ok = setDays(ds); track('save-day'); renderPro(); $('dayNote').textContent = ok ? 'Saved "' + title + '".' : 'Could not save: browser storage is full or blocked.'; return;
   }
-  if(d.openday != null){ var x = getDays()[+d.openday]; if(x){ var b0 = blank(); S = Object.assign(b0, x.data); S.lev = Object.assign(blank().lev, x.data.lev); S.levx = x.data.levx || {}; S.day = Object.assign(blank().day, x.data.day); save(); renderAll(); toast('Opened ' + x.title); } return; }
+  if(d.openday != null){ var x = getDays()[+d.openday]; if(x){ if(unsaved() && !confirm('Open "' + x.title + '"? The numbers on the page now are not saved and will be lost. (Cancel, then name and save them first.)')) return; var b0 = blank(); S = Object.assign(b0, x.data); S.lev = Object.assign(blank().lev, x.data.lev); S.levx = x.data.levx || {}; S.day = Object.assign(blank().day, x.data.day); save(); renderAll(); toast('Opened ' + x.title); } return; }
   if(d.delday != null){ var ds2 = getDays(), y = ds2[+d.delday]; if(y && confirm('Delete ' + y.title + '?')){ ds2.splice(+d.delday, 1); setDays(ds2); renderPro(); } return; }
   if(t.matches('a[data-buy]')){ track('buy-click'); return; }
 });
@@ -1017,9 +1031,73 @@ if('IntersectionObserver' in window){
 }
 window.addEventListener('beforeprint', function(){ if(lastPlan && lastPlan.pieces) trackOnce('print-dialog'); });
 
+/* ---------- two tabs of this page (11-30) ----------
+   Both tabs save to the same place. What the other tab saved is read in and drawn at once; while someone is in a text box here
+   it waits until they leave the box, then what they typed is put back on top. Until then this tab doesn't save its older copy.
+   o.key = the work; o.also = other keys to redraw for; o.take() = read storage again and redraw; o.keep = boxes that aren't saved work. */
+function tabSync(o){
+  var seen = get(), pending = false, taking = false, el0 = null, v0 = null, inEl = null, inAt = 0, down = false;
+  function get(){ try{ return localStorage.getItem(o.key); }catch(e){ return null; } }
+  function q(p){ try{ return p ? document.querySelector(p) : null; }catch(e){ return null; } }
+  function box(){ var a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button|submit|file)$/.test(a.type) ? a : null; }
+  function path(e){
+    if(e.id) return '#' + CSS.escape(e.id);
+    var s = e.tagName.toLowerCase(), n = 0, p = e.parentElement && e.parentElement.closest('[id],[data-i]');
+    Array.prototype.forEach.call(e.attributes, function(a){ if(/^data-|^name$/.test(a.name) || (a.name === 'value' && /^(checkbox|radio)$/.test(e.type))){ s += '[' + a.name + '="' + CSS.escape(a.value) + '"]'; n++; } });
+    return n ? (p ? path(p) + ' ' : '') + s : '';
+  }
+  function hold(b, v){ if(el0 !== b){ el0 = b; v0 = v; } }
+  function changed(){ pending = true; var b = box(); if(b) hold(b, inEl === b && Date.now() - inAt < 1500 ? null : b.value); if(!b || document.hidden) apply(); }
+  function apply(){
+    if(taking || !pending) return;
+    pending = false; taking = true;
+    var a = document.activeElement, ap = a && a !== document.body ? path(a) : '', cur = null, e0 = el0, was = v0;
+    var p0 = e0 ? path(e0) : '', v1 = e0 ? e0.value : '', typed = e0 && v1 !== was && !(o.keep && e0.matches(o.keep));
+    var row = e0 && (!e0.id || /\d$/.test(e0.id) || Object.keys(e0.dataset).length > 0);
+    var kept = o.keep ? Array.prototype.map.call(document.querySelectorAll(o.keep), function(e){ return [path(e), e.type === 'checkbox' ? e.checked : e.value]; }) : [];
+    el0 = v0 = null;
+    try{ cur = [a.selectionStart, a.selectionEnd]; }catch(e){}
+    if(ap) a.blur();
+    o.take(); seen = get();
+    kept.forEach(function(k){ var e = q(k[0]); if(!e) return; if(e.type === 'checkbox') e.checked = k[1]; else e.value = k[1]; });
+    taking = false;
+    var e2 = typed ? q(p0) : null;
+    if(e2 && e2.value !== v1 && (was === null || e2.value === was || !row)){   // a row box the other tab changed or moved keeps the other tab's value
+      e2.value = v1;
+      ['input', 'change'].forEach(function(t){ e2.dispatchEvent(new Event(t, {bubbles: true})); });
+    }
+    var a2 = q(ap);
+    if(a2 && a2 !== document.activeElement){ a2.focus({preventScroll: true}); try{ if(cur && cur[0] != null) a2.setSelectionRange(cur[0], cur[1]); }catch(e){} }
+  }
+  function look(){ if(get() !== seen) changed(); }
+  window.addEventListener('storage', function(e){ if(e.key === o.key ? get() !== seen : e.key === null || (o.also || []).indexOf(e.key) >= 0) changed(); });
+  window.addEventListener('focus', look); window.addEventListener('pageshow', look);   // a tab that was asleep may have missed the event
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) look(); else apply(); });
+  window.addEventListener('pagehide', apply);
+  document.addEventListener('input', function(e){ inEl = e.target; inAt = Date.now(); }, true);
+  document.addEventListener('pointerdown', function(){ down = true; }, true);
+  ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, function(){ down = false; if(document.activeElement !== el0) setTimeout(apply, 0); }, true); });
+  document.addEventListener('focusout', function(){ if(pending) setTimeout(function(){ if(!down) apply(); }, 0); });
+  document.addEventListener('click', function(e){ if(pending && e.target !== el0) apply(); }, true);   // a button works on the newest data
+  document.addEventListener('change', function(){ if(pending) setTimeout(apply, 0); }, true);
+  return {
+    ok: function(){   // may this tab save? not while the other tab's version hasn't been read in
+      if(taking) return false;
+      if(get() === seen) return true;
+      if(!pending){ pending = true; var b = box(); if(b) hold(b, null); else setTimeout(apply, 0); }
+      return false;
+    },
+    saved: function(){ seen = get(); }
+  };
+}
+
 /* ---------- boot ---------- */
 loadPro(); affCode();
 var had = load();
+SYNC = tabSync({key: KEY, also: [PROKEY, DAYSKEY], keep: '#licKey,#pasteIn,#pasteAdd,#dayName', take: function(){
+  if(!load()) S = blank();
+  loadPro(); renderAll();
+}});
 var returning = had && !S.example && plan(S).pieces > 0;   // came back to a plan of their own: counted as return-visit, not a new sheet-ready
 if(had && !S.example) started = true;
 if(returning){ ONCE['sheet-ready'] = 1; }
