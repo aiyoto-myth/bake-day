@@ -610,6 +610,42 @@ function track(name){
   gcCount(name);
 }
 function trackOnce(name){ if(ONCE[name]) return; ONCE[name] = 1; try{ if(sessionStorage.getItem('bd.once.' + name)) return; sessionStorage.setItem('bd.once.' + name, '1'); }catch(e){} track(name); }
+/* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): the same u-* names in every tool, sent on top of the events above ----------
+   u-start / u-result / u-export / u-wall / u-return: once per tab, plus a copy tagged .mail (this tab came in on a letter code or its pass-on) or .web.
+   u-size-<tier>: breads the person has entered (named or counted; the free line counts breads). The highest tier sent is kept in this browser;
+   a jump sends every tier in between, so u-size-X counts browsers that ever had X breads. The example bakery never counts.
+   Self-tests (?via=selftest*) send only "<event>.<code>"; ?via=selftestXX (not plain "selftest") fires each u-* event once for the laptop check.
+   These go through their own queue, 700 ms apart (GoatCounter drops more than ~4 hits a second from one visitor, FACTORY 3). */
+var U_VIA = (function(){ var v = ''; try{ v = cleanVia(new URLSearchParams(location.search).get('via')); }catch(e){}
+  try{ if(v) sessionStorage.setItem('bd.uvia', v); else v = sessionStorage.getItem('bd.uvia') || ''; }catch(e){} return v; })();
+var U_MAIL = /^(bdb\d{4}|bdl\d(-\d{3})?)(-s)?$/.test(U_VIA), U_ST = SRC.indexOf('selftest') === 0 ? SRC : '';
+var U_EVENTS = ['u-start', 'u-result', 'u-export', 'u-wall', 'u-return', 'u-size-1', 'u-size-2', 'u-size-3-5', 'u-size-6-10', 'u-size-11-20', 'u-size-21-50', 'u-size-51+'];
+var U_ONCE = {}, U_Q = [], U_BUSY = false, U_READY = 0, U_WAITS = 0, U_SIZE = -1, U_TIERS = ['1', '2', '3-5', '6-10', '11-20', '21-50', '51+'];
+function uSend(n){ U_Q.push(n); uDrain(); }
+function uDrain(){
+  if(U_BUSY || !U_Q.length) return;
+  var later = function(ms){ U_BUSY = true; setTimeout(function(){ U_BUSY = false; uDrain(); }, ms); };
+  if(!(window.goatcounter && window.goatcounter.count)){ if(++U_WAITS > 120){ U_Q.length = 0; return; } later(500); return; }
+  if(!U_READY) U_READY = Date.now();
+  if(Date.now() - U_READY < 1500){ later(1500 - (Date.now() - U_READY)); return; }   // let count.js send its own pageview first
+  gcCount(U_Q.shift()); later(700);
+}
+/* once per tab, a reload of the same tab included */
+function uOnce(name){ if(U_ONCE[name]) return true; U_ONCE[name] = 1; try{ var o = JSON.parse(sessionStorage.getItem('bd.u1') || '{}') || {}; if(o[name]) return true; o[name] = 1; sessionStorage.setItem('bd.u1', JSON.stringify(o)); }catch(e){} return false; }
+function trackU(name){ if(uOnce(name)) return; if(U_ST){ uSend(name + '.' + U_ST); return; } uSend(name); uSend(name + (U_MAIL ? '.mail' : '.web')); }
+function uSize(n){
+  var t = n >= 51 ? 6 : n >= 21 ? 5 : n >= 11 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : n >= 2 ? 1 : n >= 1 ? 0 : -1, had = U_SIZE;
+  try{ var k = parseInt(localStorage.getItem('bd.usize'), 10); if(k > had) had = Math.min(k, 6); }catch(e){}   // another tab may have sent it
+  if(t <= had) return;
+  U_SIZE = t; try{ localStorage.setItem('bd.usize', String(t)); }catch(e){}
+  for(var i = had + 1; i <= t; i++) trackU('u-size-' + U_TIERS[i]);
+}
+var U_EXNAMES = example().breads.map(function(b){ return b.name.toLowerCase(); });
+/* the person's own breads: a name that isn't one of the example's, or a counted recipe that isn't the example's (changing the example's counts is not) */
+function uOwn(){ return !S.example && S.breads.some(function(b){ var n = (b.name || '').trim().toLowerCase(); return (n && U_EXNAMES.indexOf(n) < 0) || (num(b.count) > 0 && EX_SIGS.indexOf(recipeSig(b)) < 0); }); }
+function uBreads(){ return S.breads.filter(function(b){ return (b.name || '').trim() || num(b.count) > 0; }).length; }
+function uToday(){ return isoDate(new Date()); }
+function uEdit(){ if(!uOwn()) return; trackU('u-start'); try{ if(!localStorage.getItem('bd.uday')) localStorage.setItem('bd.uday', uToday()); }catch(e){} uSize(uBreads()); }
 
 /* ---------- render: bread cards ---------- */
 function breadCard(b, i){
@@ -758,7 +794,7 @@ function renderSheet(){
   if(P.lev){ $('barTxt').innerHTML = 'Feed ' + esc(P.levs.length > 1 ? 'first levain' : P.lev.name.toLowerCase()) + ' <b>' + esc(dayLabel(P.feed)) + ' ' + clockOf(P.feed) + '</b>' + (P.levs.length === 1 ? ' · ' + fmtG(P.lev.total) + ' total' : ''); }
   else $('barTxt').innerHTML = 'Start mixing <b>' + esc(dayLabel(P.mixStart)) + ' ' + clockOf(P.mixStart) + '</b>';
   $('bar').classList.add('on');
-  if(P.ok && !S.example && ownRecipe()) trackOnce('sheet-ready');
+  if(P.ok && !S.example && ownRecipe()){ trackOnce('sheet-ready'); if(U_ONCE['u-start']) trackU('u-result'); }   // u-result = a bake sheet from their own recipe, after an edit in this tab
   return P;
 }
 
@@ -922,7 +958,7 @@ function parseOrders(text, breads){
 
 /* ---------- events ---------- */
 var started = false, pendingPaste = null;
-function changed(){ if(!started && !S.example){ started = true; trackOnce('tool-start'); } renderLevs(false); save(); renderSheet(); }
+function changed(){ if(!started && !S.example){ started = true; trackOnce('tool-start'); } uEdit(); renderLevs(false); save(); renderSheet(); }
 function toast(msg){ var t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(function(){ t.classList.remove('on'); }, 1800); }
 function renderAll(){ renderBreads(); fillSettings(); renderPro(); renderSheet(); }
 
@@ -963,16 +999,16 @@ document.addEventListener('click', function(e){
   }
   if(t.id === 'btnClear'){ var clk = S.day.clock; S = blank(); S.day.clock = clk; save(); renderAll(); if($('bn0')) $('bn0').focus(); return; }
   if(t.id === 'btnAddBread'){
-    if(!isPro() && S.breads.length >= FREE_BREADS){ track('limit-hit'); $('proSec').scrollIntoView({behavior: 'smooth'}); trackOnce('pro-view'); toast('Free plans up to ' + FREE_BREADS + ' breads'); return; }
+    if(!isPro() && S.breads.length >= FREE_BREADS){ track('limit-hit'); trackU('u-wall'); $('proSec').scrollIntoView({behavior: 'smooth'}); trackOnce('pro-view'); toast('Free plans up to ' + FREE_BREADS + ' breads'); return; }
     S.breads.push(blankBread('')); S.example = false; renderBreads(); changed(); var nb = $('bn' + (S.breads.length - 1)); if(nb) nb.focus(); return;
   }
   if(d.delb != null){ var b = S.breads[+d.delb]; if(b && ((b.name || '').trim() || num(b.count) > 0) && !confirm('Remove ' + (b.name || 'this bread') + '?')) return; S.breads.splice(+d.delb, 1); if(!S.breads.length) S.breads.push(blankBread('')); S.example = false; renderBreads(); changed(); return; }
   if(d.addg != null){ var bb = S.breads[+d.addg]; if(bb){ bb.ing.push({n: '', a: '', k: 'other'}); S.example = false; renderBreads(); changed(); var ins = document.querySelectorAll('[data-card="' + d.addg + '"] .ing input[data-f="n"]'); if(ins.length) ins[ins.length - 1].focus(); } return; }
   if(d.delg != null){ var pr = d.delg.split(':'), b2 = S.breads[+pr[0]]; if(b2){ b2.ing.splice(+pr[1], 1); S.example = false; renderBreads(); changed(); } return; }
-  if(t.id === 'btnPrint'){ if(!lastPlan || !lastPlan.pieces) return; track('export-print'); window.print(); return; }
+  if(t.id === 'btnPrint'){ if(!lastPlan || !lastPlan.pieces) return; track('export-print'); if(uOwn()) trackU('u-export'); window.print(); return; }
   if(t.id === 'btnCopy'){
     if(!lastPlan || !lastPlan.pieces) return;
-    var txt = sheetText(lastPlan), done = function(){ $('actNote').textContent = 'Copied. Paste it into a message to whoever is baking with you.'; track('export-copy'); };
+    var txt = sheetText(lastPlan), done = function(){ $('actNote').textContent = 'Copied. Paste it into a message to whoever is baking with you.'; track('export-copy'); if(uOwn()) trackU('u-export'); };
     if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ window.prompt('Copy:', txt); done(); }); else { window.prompt('Copy:', txt); done(); }
     return;
   }
@@ -1030,7 +1066,7 @@ if('IntersectionObserver' in window){
   var io = new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting && !isPro() && !BOUGHT) trackOnce('pro-view'); }); }, {threshold: 0.5});
   setTimeout(function(){ io.observe($('proSec')); }, 1500);
 }
-window.addEventListener('beforeprint', function(){ if(lastPlan && lastPlan.pieces) trackOnce('print-dialog'); });
+window.addEventListener('beforeprint', function(){ if(lastPlan && lastPlan.pieces){ trackOnce('print-dialog'); if(uOwn()) trackU('u-export'); } });
 
 /* ---------- two tabs of this page (11-30) ----------
    Both tabs save to the same place. What the other tab saved is read in and drawn at once; while someone is in a text box here
@@ -1104,6 +1140,8 @@ if(had && !S.example) started = true;
 if(returning){ ONCE['sheet-ready'] = 1; }
 renderAll();
 if(returning) trackOnce('return-visit');
+/* u-return: own breads saved on an earlier day (before 12-06 there was no bd.uday: those browsers start counting from today) */
+if(had && uOwn()){ (function(){ var d = ''; try{ d = localStorage.getItem('bd.uday') || ''; if(!d) localStorage.setItem('bd.uday', uToday()); }catch(e){} if(d && d < uToday()) trackU('u-return'); })(); }
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); document.head.appendChild(gs); }
 (function(){
   var q = new URLSearchParams(location.search);
@@ -1113,6 +1151,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   /* ?via=selftest: fire every funnel event once, plain + ".selftest", so delivery can be checked from a real browser on the laptop
      (GoatCounter filters server browsers). marketing/ledger.py takes each ".selftest" copy back out of the plain count. */
   if(via === 'selftest') setTimeout(function(){ Object.keys(FUNNEL_EV).forEach(function(n, i){ setTimeout(function(){ gcCount(n); setTimeout(function(){ gcCount(n + '.selftest'); }, 1250); }, i * 2500); }); }, 1500);
+  if(U_ST && U_ST !== 'selftest') setTimeout(function(){ U_EVENTS.forEach(function(n){ uSend(n + '.' + U_ST); }); }, 1500);   // u-* laptop check (plain ?via=selftest keeps its old run)
   if(af) track('aff-' + af);
   if(q.get('bought') === '1') track('bought-return');
   if(q.get('bought') === '1' && !isPro()){
