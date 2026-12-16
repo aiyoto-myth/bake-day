@@ -536,11 +536,11 @@ function fullDate(){ var d = S.day.date ? new Date(S.day.date + 'T12:00:00') : n
 
 /* ---------- Pro ---------- */
 var SITE = 'https://samsbench.com/bake-day/';
-var CHECKOUT_PLAN = 'plan_4UWn6QT2V6tgT';   // Whop product prod_i9tUzrJ4KPRzy, $9 one-time (user 11-24 选择题); ?a=<affiliate> goes to this plan link
-var CHECKOUT_REDIRECT = 'https://whop.com/checkout/ch_5usvOkfwFnMp2Gl/';   // same plan, returns buyers to SITE?bought=1#proSec
+var CHECKOUT_PLAN = 'plan_gLsUSHC2nWtdS';   // 12-16 user: first month free, then $3/month (was $9 one-time plan_4UWn6QT2V6tgT, its buyers stay Pro); Whop product prod_i9tUzrJ4KPRzy; ?a=<affiliate> goes to this plan link
+var CHECKOUT_REDIRECT = 'https://whop.com/checkout/ch_tiXq5A3Fid7zgfA/';   // same monthly plan, returns buyers to SITE?bought=1#proSec
 var VERIFY_URL = 'https://app-bizz-api.whop.site/api/verify';
 var APP_KEY = 'bake-day';
-var PRICE = '$9';
+var PRICE = '$3';   // a month, after a free first month
 /* Gift codes for the people we write to: only SHA-256 fingerprints live here; the codes are in outreach/gift_codes.csv (not published). */
 /* 11-25 (attack fix #6, user approved): gift codes are checked by app-bizz-api; their fingerprints are no longer in this
    page, so they can't be cracked offline. giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
@@ -569,6 +569,15 @@ function checkGift(code){
 function verifyLicense(email){
   return fetch(VERIFY_URL, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({app: APP_KEY, email: email})})
     .then(function(r){ return r.json(); }).then(function(j){ if(j && j.ok) return j; throw new Error('check failed'); });
+}
+/* 12-16: Pro is now monthly, so an email unlock is re-checked once a week; a cancelled or lapsed plan stops being Pro.
+   A failed check (offline, server down) keeps Pro. Gift codes are not re-checked. Old one-time buys stay valid on the server. */
+function recheckPro(){
+  if(!PRO.key || PRO.key.indexOf('gift:') === 0 || PRO.key.indexOf('@') < 0 || Date.now() - (+PRO.checked || 0) < 7 * 864e5) return;
+  try{ verifyLicense(PRO.key).then(function(j){
+    if(j.valid){ PRO.checked = Date.now(); savePro(); }
+    else { PRO = {key: '', kind: ''}; try{ localStorage.removeItem(PROKEY); }catch(e){} track('pro-lapsed'); renderAll(); }
+  }, function(){}); }catch(e){}
 }
 
 /* ---------- measurement (GoatCounter) ----------
@@ -847,10 +856,10 @@ function renderPro(){
     h += '<p class="hint">Everything here is saved on this device only, and a browser can clear it. Now and then, <a href="https://samsbench.com/my/#backup">download a backup file</a>.</p>';
   } else {
     var url = buyUrl();
-    h += '<h2 id="hPro">Bake Day Pro' + (PRICE ? ' <span class="price">' + esc(PRICE) + '</span>' : '') + '</h2>';
-    h += '<p class="lead" style="margin:4px 0 0">One payment, no subscription.</p><ul><li><b>As many breads as you bake.</b> Free stops at ' + FREE_BREADS + '.</li><li><b>Paste your orders</b> from Hotplate, a form or your notes, and the counts fill themselves in.</li><li><b>Save each bake day</b> (Tuesday pickups, Friday market) on this device and switch between them. <a href="https://samsbench.com/my/#backup">Back them up to a file</a>.</li><li>No “made with” line on your printed sheet.</li></ul>';
-    h += url ? '<p><a class="btn primary" data-buy="1" href="' + esc(url) + '" rel="noopener">Get Pro' + (PRICE ? ' for ' + esc(PRICE) : '') + '</a></p>' : '<p class="hint">Pro opens soon. Got a gift code? Enter it below.</p>';
-    h += '<div class="row" style="margin-top:14px"><div><label class="f" for="licKey">Got a gift code, or already bought? Enter the code, or the email you paid with</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@bakery.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="actnote" id="licNote" aria-live="polite"></p>';
+    h += '<h2 id="hPro">Bake Day Pro' + (PRICE ? ' <span class="price">' + esc(PRICE) + ' a month</span>' : '') + '</h2>';
+    h += '<p class="lead" style="margin:4px 0 0">First month free, then ' + esc(PRICE) + ' a month. Cancel any time.</p><ul><li><b>As many breads as you bake.</b> Free stops at ' + FREE_BREADS + '.</li><li><b>Paste your orders</b> from Hotplate, a form or your notes, and the counts fill themselves in.</li><li><b>Save each bake day</b> (Tuesday pickups, Friday market) on this device and switch between them. <a href="https://samsbench.com/my/#backup">Back them up to a file</a>.</li><li>No “made with” line on your printed sheet.</li></ul>';
+    h += url ? '<p><a class="btn primary" data-buy="1" href="' + esc(url) + '" rel="noopener">Get Pro: first month free</a></p>' : '<p class="hint">Pro opens soon. Got a gift code? Enter it below.</p>';
+    h += '<div class="row" style="margin-top:14px"><div><label class="f" for="licKey">Already have Pro? Enter the email you paid with, or a gift code</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@bakery.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="actnote" id="licNote" aria-live="polite"></p>';
   }
   el.innerHTML = h;
 }
@@ -1023,7 +1032,7 @@ document.addEventListener('click', function(e){
       return;
     }
     verifyLicense(k.toLowerCase()).then(function(j){ t.disabled = false;
-      if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; savePro(); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
+      if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; PRO.checked = Date.now(); savePro(); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
       else { track('unlock-fail'); gcCount('unlock-fail-email'); } if(!j.valid) $('licNote').textContent = 'No Pro purchase found for that email. Use the email on your Whop receipt; if it still fails, reply to the receipt and we will sort it out.';
     }, function(){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); $('licNote').textContent = 'Could not check right now. Check your connection and try again in a minute.'; });
     return;
@@ -1153,6 +1162,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   if(via === 'selftest') setTimeout(function(){ Object.keys(FUNNEL_EV).forEach(function(n, i){ setTimeout(function(){ gcCount(n); setTimeout(function(){ gcCount(n + '.selftest'); }, 1250); }, i * 2500); }); }, 1500);
   if(U_ST && U_ST !== 'selftest') setTimeout(function(){ U_EVENTS.forEach(function(n){ uSend(n + '.' + U_ST); }); }, 1500);   // u-* laptop check (plain ?via=selftest keeps its old run)
   if(af) track('aff-' + af);
+  recheckPro();
   if(q.get('bought') === '1') track('bought-return');
   if(q.get('bought') === '1' && !isPro()){
     setTimeout(function(){ var ln = $('licNote'), lk = $('licKey'); if(ln) ln.textContent = 'Thanks! Enter the email you just used on Whop and press Unlock Pro.'; $('proSec').scrollIntoView(); if(lk) lk.focus(); }, 400);
