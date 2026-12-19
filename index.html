@@ -51,6 +51,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.small{padding:5px 10px;font-size:14px}
 .btn.ghost{border-color:transparent;background:transparent;text-decoration:underline;padding-left:4px;padding-right:4px}
 .btn[disabled]{opacity:.55;cursor:default}
+.btn[hidden]{display:none}
 
 /* ---- layout ---- */
 .wrap{max-width:1240px;margin:0 auto;padding:20px 18px 48px;display:grid;grid-template-columns:minmax(0,1fr) 520px;grid-template-areas:"form rail" "pro rail";grid-template-rows:auto 1fr;gap:26px;align-items:start}
@@ -278,6 +279,7 @@ footer a{color:var(--ink)}
   <div class="actions">
     <button class="btn primary" type="button" id="btnPrint">Print the sheet</button>
     <button class="btn" type="button" id="btnCopy">Copy as text</button>
+    <button class="btn" type="button" id="btnClearEx" hidden>Clear the example and put in my breads</button>
   </div>
   <p class="actnote" id="actNote" aria-live="polite"></p>
   <div class="board"><div class="sheet" id="sheet"></div></div>
@@ -736,7 +738,7 @@ function renderSheet(){
   var P = plan(S); lastPlan = P;
   renderBreadStats(P);
   var el = $('sheet');
-  $('exNote').hidden = !S.example;
+  $('exNote').hidden = !S.example; $('btnClearEx').hidden = !S.example;
   if(!P.pieces){
     el.innerHTML = '<div class="empty"><b>Your bake-day sheet appears here.</b>Fill in a recipe and how many you\'re baking. Or <button class="btn small" type="button" id="btnEmptyEx">see an example bakery</button></div>';
     $('bar').classList.remove('on'); $('btnPrint').disabled = true; $('btnCopy').disabled = true;
@@ -1003,11 +1005,13 @@ document.addEventListener('click', function(e){
   if(t.id === 'btnHeroExample' || t.id === 'btnEmptyEx'){
     if(hasOwn() && !confirm('Replace your breads with the example? Your own numbers will be lost.')) return;
     S = example(); save(); track('example'); renderAll(); toast('Example bakery loaded');
-    if(window.matchMedia('(max-width:1060px)').matches) $('breadsSec').scrollIntoView({behavior: 'smooth'});
+    if(window.matchMedia('(max-width:1060px)').matches) $('sheetSec').scrollIntoView({behavior: 'smooth'});   // 12-19: phones land on the example's sheet, not the input cards
     return;
   }
   if(t.id === 'btnClear'){ var clk = S.day.clock; S = blank(); S.day.clock = clk; save(); renderAll(); if($('bn0')) $('bn0').focus(); return; }
+  if(t.id === 'btnClearEx'){ var clkS = S.day.clock; S = blank(); S.day.clock = clkS; save(); renderAll(); gcCount('example-clear-sheet'); if($('bn0')){ $('bn0').scrollIntoView({block: 'center'}); $('bn0').focus(); } return; }   // same as btnClear, from under the sheet
   if(t.id === 'btnAddBread'){
+    if(!isPro() && S.example && S.breads.length >= FREE_BREADS){ if(confirm('Clear the example and start with your own breads?')){ var clkA = S.day.clock; S = blank(); S.day.clock = clkA; save(); renderAll(); gcCount('example-add-clear'); if($('bn0')) $('bn0').focus(); return; } }   // 12-19: the example fills the 3 free slots; cancel falls through to the wall below, unchanged
     if(!isPro() && S.breads.length >= FREE_BREADS){ track('limit-hit'); trackU('u-wall'); $('proSec').scrollIntoView({behavior: 'smooth'}); trackOnce('pro-view'); toast('Free plans up to ' + FREE_BREADS + ' breads'); return; }
     S.breads.push(blankBread('')); S.example = false; renderBreads(); changed(); var nb = $('bn' + (S.breads.length - 1)); if(nb) nb.focus(); return;
   }
