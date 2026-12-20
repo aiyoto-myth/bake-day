@@ -232,7 +232,8 @@ footer a{color:var(--ink)}
 
   <section class="panel" id="breadsSec" aria-labelledby="hBreads">
     <h2 id="hBreads">1. Your breads and how many</h2>
-    <p class="lead">Type each recipe as one batch in grams, or as baker's percentages. Only the ratios are used, so either works. Mark the line that is your levain.</p>
+    <p class="lead">Pick a common bread below and enter how many you're baking — or type your own recipe in grams or baker's percentages. Only the ratios are used, so either works. Mark the line that is your levain.</p>
+    <div class="addbread" style="margin:0 0 12px" id="quickBreads"><span class="hint" style="margin:0">Quick start (edit grams any time):</span><button class="btn small" type="button" data-preset="sourdough">+ Country sourdough</button><button class="btn small" type="button" data-preset="baguette">+ Baguette</button><button class="btn small" type="button" data-preset="focaccia">+ Focaccia</button><button class="btn small" type="button" data-preset="sandwich">+ Sandwich loaf</button></div>
     <div class="breads" id="breads"></div>
     <div class="addbread"><button class="btn" type="button" id="btnAddBread">+ Add a bread</button><span class="hint" id="breadLimitNote"></span></div>
     <div class="grid" style="margin-top:14px">
@@ -311,6 +312,24 @@ function defClock(){ try{ var l = (navigator.language || '').toLowerCase(); retu
 function blankBread(n){
   return {id: 'b' + Math.random().toString(36).slice(2,8), name: n || '', portion: 900, count: 0, ing: [
     {n:'Bread flour', a:'', k:'flour'}, {n:'Water', a:'', k:'water'}, {n:'Levain', a:'', k:'levain'}, {n:'Salt', a:'', k:'salt'}]};
+}
+/* 12-20 funnel fix: quick-start standard recipes so visitors from letters can enter loaves right away and tweak grams later */
+var PRESETS = {
+  sourdough: {name:'Country sourdough', portion:900, ing:[{n:'Bread flour',a:1000,k:'flour'},{n:'Water',a:750,k:'water'},{n:'Levain',a:200,k:'levain'},{n:'Salt',a:20,k:'salt'}]},
+  baguette:  {name:'Baguette', portion:350, ing:[{n:'Bread flour',a:1000,k:'flour'},{n:'Water',a:700,k:'water'},{n:'Levain',a:150,k:'levain'},{n:'Salt',a:20,k:'salt'}]},
+  focaccia:  {name:'Focaccia', portion:1000, ing:[{n:'Bread flour',a:1000,k:'flour'},{n:'Water',a:820,k:'water'},{n:'Levain',a:150,k:'levain'},{n:'Olive oil',a:40,k:'other'},{n:'Salt',a:22,k:'salt'}]},
+  sandwich:  {name:'Sandwich loaf', portion:900, ing:[{n:'Bread flour',a:1000,k:'flour'},{n:'Water',a:620,k:'water'},{n:'Levain',a:150,k:'levain'},{n:'Butter',a:60,k:'other'},{n:'Sugar',a:40,k:'other'},{n:'Salt',a:20,k:'salt'}]}
+};
+function makePreset(key){
+  var p = PRESETS[key]; if(!p) return null;
+  return {id: 'b' + Math.random().toString(36).slice(2,8), name: p.name, portion: p.portion, count: 0, ing: p.ing.map(function(g){ return {n:g.n, a:g.a, k:g.k}; })};
+}
+var DEF_ING = [['Bread flour','flour'], ['Water','water'], ['Levain','levain'], ['Salt','salt']];
+function isBlankBread(b){
+  if(!b || (b.name || '').trim() || num(b.count) || num(b.portion) !== 900) return false;
+  var ing = b.ing || [];
+  if(ing.length !== DEF_ING.length) return false;
+  return ing.every(function(g, i){ return g.n === DEF_ING[i][0] && g.k === DEF_ING[i][1] && String(g.a == null ? '' : g.a).trim() === ''; });
 }
 function blank(){
   return {v:1, example:false, breads:[blankBread('')], waste:2,
@@ -1010,6 +1029,30 @@ document.addEventListener('click', function(e){
   }
   if(t.id === 'btnClear'){ var clk = S.day.clock; S = blank(); S.day.clock = clk; save(); renderAll(); if($('bn0')) $('bn0').focus(); return; }
   if(t.id === 'btnClearEx'){ var clkS = S.day.clock; S = blank(); S.day.clock = clkS; save(); renderAll(); gcCount('example-clear-sheet'); if($('bn0')){ $('bn0').scrollIntoView({block: 'center'}); $('bn0').focus(); } return; }   // same as btnClear, from under the sheet
+  if(d.preset && PRESETS[d.preset]){
+    var pr = makePreset(d.preset), idx = 0;
+    if(!isPro() && S.example && S.breads.length >= FREE_BREADS){
+      if(confirm('Clear the example and start with ' + pr.name + '?')){
+        var clkP = S.day.clock; S = blank(); S.day.clock = clkP; S.breads = [pr]; S.example = false;
+        gcCount('example-add-clear'); renderAll(); changed();
+        var fc0 = $('bc0'); if(fc0){ fc0.scrollIntoView({block: 'center'}); fc0.focus(); }
+        return;
+      }
+      track('limit-hit'); trackU('u-wall'); $('proSec').scrollIntoView({behavior: 'smooth'}); trackOnce('pro-view'); toast('Free plans up to ' + FREE_BREADS + ' breads'); return;
+    }
+    var dupIdx = -1;
+    if(!S.example){ for(var pi = 0; pi < S.breads.length; pi++){ if((S.breads[pi].name || '').trim().toLowerCase() === pr.name.toLowerCase()){ dupIdx = pi; break; } } }
+    if(dupIdx >= 0){
+      toast(pr.name + ' is already in your list');
+      var fcd = $('bc' + dupIdx); if(fcd){ fcd.scrollIntoView({block: 'center'}); fcd.focus(); }
+      return;
+    }
+    if(!S.example && S.breads.length === 1 && isBlankBread(S.breads[0])){ S.breads[0] = pr; renderBreads(); changed(); idx = 0; }
+    else if(!isPro() && S.breads.length >= FREE_BREADS){ track('limit-hit'); trackU('u-wall'); $('proSec').scrollIntoView({behavior: 'smooth'}); trackOnce('pro-view'); toast('Free plans up to ' + FREE_BREADS + ' breads'); return; }
+    else { S.breads.push(pr); S.example = false; renderBreads(); changed(); idx = S.breads.length - 1; }
+    var fc = $('bc' + idx); if(fc){ fc.scrollIntoView({block: 'center'}); fc.focus(); }
+    return;
+  }
   if(t.id === 'btnAddBread'){
     if(!isPro() && S.example && S.breads.length >= FREE_BREADS){ if(confirm('Clear the example and start with your own breads?')){ var clkA = S.day.clock; S = blank(); S.day.clock = clkA; save(); renderAll(); gcCount('example-add-clear'); if($('bn0')) $('bn0').focus(); return; } }   // 12-19: the example fills the 3 free slots; cancel falls through to the wall below, unchanged
     if(!isPro() && S.breads.length >= FREE_BREADS){ track('limit-hit'); trackU('u-wall'); $('proSec').scrollIntoView({behavior: 'smooth'}); trackOnce('pro-view'); toast('Free plans up to ' + FREE_BREADS + ' breads'); return; }
