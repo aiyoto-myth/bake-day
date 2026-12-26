@@ -30,8 +30,12 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bench);color:var(--ink);font:16px/1.5 var(--sans)}
 a{color:var(--crust)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.top :focus-visible,.bar :focus-visible{outline:3px solid var(--proof);outline-offset:2px}
+.skip-link{position:absolute;left:-9999px;top:0;z-index:100;background:var(--char);color:var(--flour);padding:12px 16px;font-weight:700;text-decoration:none;border:2px solid var(--proof);border-radius:0 0 8px 0}
+.skip-link:focus-visible{left:8px;top:8px}
 button,input,select,textarea{font:inherit;color:inherit}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 
 /* ---- top ---- */
 .top{background:var(--char);color:var(--flour)}
@@ -43,14 +47,17 @@ button,input,select,textarea{font:inherit;color:inherit}
 .stamp{font-family:var(--mono);font-size:13px;border:1.5px solid var(--proof);color:var(--proof);border-radius:6px;padding:7px 11px;line-height:1.35;transform:rotate(-2deg)}
 @media (max-width:700px){ .top .in{grid-template-columns:minmax(0,1fr)} .stamp{justify-self:start} }
 
-.btn{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer;text-decoration:none;font-size:15px;line-height:1.2}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 15px;min-height:44px;font-weight:600;cursor:pointer;text-decoration:none;font-size:15px;line-height:1.2}
 .btn:hover{background:#fff}
 .btn.primary{background:var(--crust);border-color:var(--crust);color:var(--crustInk)}
 .btn.primary:hover{background:#86400f}
 .top .btn{border-color:var(--flour);background:transparent;color:var(--flour)}
+.top .btn:hover{background:rgba(251,247,239,.14);color:var(--flour)}
 .top .btn.primary{background:var(--proof);border-color:var(--proof);color:var(--char)}
-.btn.small{padding:5px 10px;font-size:14px}
-.btn.ghost{border-color:transparent;background:transparent;text-decoration:underline;padding-left:4px;padding-right:4px}
+.top .btn.primary:hover{background:#f2c45e;border-color:#f2c45e;color:var(--char)}
+.btn.small{padding:6px 11px;min-height:36px;font-size:14px}
+.btn.ghost{border-color:transparent;background:transparent;text-decoration:underline;padding-left:6px;padding-right:6px}
+.btn.ghost:hover{background:#f2e8d5}
 .btn[disabled]{opacity:.55;cursor:default}
 .btn[hidden]{display:none}
 
@@ -60,8 +67,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .wrap > *{min-width:0}
 @media (max-width:1060px){ .wrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"form" "rail" "pro";grid-template-rows:auto} }
 .rail{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;overscroll-behavior:contain;padding:12px 4px 4px;margin:-12px -4px 0}
-.rail .actions{margin:0 0 12px}
-@media (max-width:1060px){ .rail{position:static;max-height:none;overflow:visible} .rail .actions{margin:12px 0 0;order:2} .rail{display:flex;flex-direction:column} .rail .actnote{order:3} }
+.rail .actions{margin:0 0 20px}
+@media (max-width:1060px){ .rail{position:static;max-height:none;overflow:visible} .rail .actions{margin:14px 0 0;order:2} .rail{display:flex;flex-direction:column} .rail .actnote{order:3} }
 
 h2{font-family:var(--serif);font-weight:400;font-size:26px;margin:0 0 4px;line-height:1.15}
 .lead{margin:0 0 14px;color:var(--ink2)}
@@ -75,12 +82,13 @@ h2{font-family:var(--serif);font-weight:400;font-size:26px;margin:0 0 4px;line-h
 .bread{background:var(--card);border:1px solid var(--rule);border-radius:12px;position:relative;overflow:hidden}
 .bread::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--c,#9C4A1A)}
 .bread .head{display:grid;grid-template-columns:minmax(0,1fr) 112px 132px auto;gap:10px;align-items:end;padding:14px 14px 10px 22px;border-bottom:1px dashed var(--line)}
-@media (max-width:620px){ .bread .head{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .bread .head .nm{grid-column:1 / -1} .bread .head .x{position:absolute;right:8px;top:8px} }
+@media (max-width:620px){ .bread .head{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .bread .head .nm{grid-column:1 / -1;padding-right:46px} .bread .head .x{position:absolute;right:6px;top:6px} }
 .bread .body{padding:10px 14px 14px 22px}
-label.f{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 4px}
-input[type=text],input[type=date],input[type=time],input[type=email],select,textarea{width:100%;border:1.5px solid var(--rule);background:#fff;border-radius:8px;padding:8px 10px;min-height:40px}
-input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box-shadow:0 0 0 3px rgba(31,95,191,.25)}
-.nm input{font-family:var(--serif);font-size:20px;border-color:transparent;background:transparent;padding-left:2px}
+.f{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 4px}
+input[type=text],input[type=date],input[type=time],input[type=email],select,textarea{width:100%;border:1.5px solid var(--rule);background:#fff;border-radius:8px;padding:8px 10px;min-height:42px}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box-shadow:0 0 0 3px rgba(31,95,191,.28)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{border-color:var(--focus);outline:3px solid var(--focus);outline-offset:1px}
+.nm input{font-family:var(--serif);font-size:20px;border-color:transparent;border-bottom:1.5px dashed var(--rule);background:transparent;padding-left:2px;border-radius:6px}
 .nm input:hover{border-color:var(--line)}
 .nm input:focus{border-color:var(--ink);background:#fff}
 .count input{font-family:var(--mono);font-weight:700;font-size:20px;text-align:right}
@@ -88,17 +96,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box
 .ing td{padding:3px 4px 3px 0;vertical-align:middle}
 .ing td.a{width:110px}
 .ing td.k{width:128px}
-.ing td.d{width:34px;text-align:right}
+.ing td.d{width:38px;text-align:right}
 .ing input[inputmode]{text-align:right;font-family:var(--mono)}
-.ing input,.ing select{min-height:36px;padding:6px 8px}
+.ing input,.ing select{min-height:38px;padding:6px 8px}
 .ing tr.levain td:first-child input{background:#FFF6DF}
 @media (max-width:560px){
   .ing,.ing tbody{display:block}
-  .ing tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px;grid-template-areas:"n n d" "a k k";gap:4px 6px;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .ing tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;grid-template-areas:"n n d" "a k k";gap:4px 6px;padding:6px 0;border-bottom:1px dashed var(--line)}
   .ing td{display:block;padding:0;width:auto!important}
   .ing td:nth-child(1){grid-area:n} .ing td.a{grid-area:a} .ing td.k{grid-area:k} .ing td.d{grid-area:d}
 }
-.iconx{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:var(--ink2);padding:6px;border-radius:6px}
+.iconx{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:var(--ink2);padding:6px;min-width:36px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
 .iconx:hover{background:var(--warnBg);color:var(--warn)}
 .bfoot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:8px;font-size:14px}
 .bfoot .stat{font-family:var(--mono);color:var(--ink)}
@@ -111,10 +119,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box
 @supports (grid-template-rows:subgrid){
   .grid{align-items:stretch}
   .grid > div{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0}
-  .grid > div > label.f{align-self:end}
+  .grid > div > .f{align-self:end}
   .grid > div > .hint{align-self:start}
 }
-@media (max-width:700px){ .grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:700px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .btn.small{min-height:44px;padding:8px 12px}
+  .iconx{min-width:44px;min-height:44px}
+  input[type=text],input[type=date],input[type=time],input[type=email],select,textarea,.ing input,.ing select,.chk{min-height:44px}
+}
 .hint{font-size:13px;color:var(--ink2);margin:4px 0 0}
 .chk{display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px;min-height:40px}
 .chk input{width:20px;height:20px;accent-color:var(--crust)}
@@ -162,7 +175,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box
 .loaves{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
 .loaves i{width:13px;height:13px;border-radius:50%;background:var(--c);display:inline-block;border:1px solid rgba(0,0,0,.25)}
 .loaves i.h{border-radius:7px 2px 2px 7px;width:8px}
-.credit{font-size:11px;margin-top:12px;padding-top:6px;border-top:1px dashed #bbb;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.credit{font-size:12px;margin-top:12px;padding-top:6px;border-top:1px dashed #bbb;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .empty{padding:28px 10px;text-align:center;color:#3a2a1c}
 .empty b{display:block;font-family:var(--serif);font-weight:400;font-size:21px;margin-bottom:6px;color:#1b120a}
 .warnline{background:#FBE7D3;color:#6e2c0b;border-radius:4px;padding:5px 8px;margin:6px 0 0;font-size:12.5px}
@@ -173,7 +186,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box
 /* ---- sticky bar (phone) ---- */
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--char);color:var(--flour);padding:9px 14px calc(9px + env(safe-area-inset-bottom));display:none;gap:10px;align-items:center;z-index:5;font-size:14px}
 .bar b{font-family:var(--mono);color:var(--proof)}
-.bar a{margin-left:auto;color:var(--char);background:var(--proof);border-radius:7px;padding:7px 11px;font-weight:700;text-decoration:none;white-space:nowrap}
+.bar a{margin-left:auto;color:var(--char);background:var(--proof);border-radius:7px;padding:8px 14px;min-height:44px;display:inline-flex;align-items:center;font-weight:700;text-decoration:none;white-space:nowrap}
+.bar a:hover{background:#f2c45e}
 @media (max-width:1060px){ .bar.on{display:flex} body{padding-bottom:64px} }
 
 /* ---- pro ---- */
@@ -186,7 +200,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box
 .days{display:grid;gap:6px;margin:8px 0}
 .days .d{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff}
 .days .d b{flex:1;min-width:140px}
-.prolock{opacity:.6}
 textarea{min-height:110px;font-family:var(--mono);font-size:14px}
 
 footer{max-width:1240px;margin:0 auto;padding:10px 18px 40px;font-size:14px;color:var(--ink2)}
@@ -218,6 +231,7 @@ footer a{color:var(--ink)}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="top"><div class="in">
   <div>
     <h1>This week's orders in.<br><span>Bake-day sheet out.</span></h1>
@@ -227,7 +241,7 @@ footer a{color:var(--ink)}
   <div class="stamp">Free · no sign-up<br>your recipes stay on this device</div>
 </div></header>
 
-<main class="wrap">
+<main class="wrap" id="main-content">
 <div class="formcol">
   <div class="notice" id="exNote" hidden><span>These are example breads and numbers. Change anything; it's saved on this device.</span><button class="btn small" type="button" id="btnClear">Clear and start mine</button></div>
 
@@ -236,7 +250,7 @@ footer a{color:var(--ink)}
     <p class="lead">Pick a common bread below and enter how many you're baking — or type your own recipe in grams or baker's percentages. Only the ratios are used, so either works. Mark the line that is your levain.</p>
     <div class="addbread" style="margin:0 0 12px" id="quickBreads"><span class="hint" style="margin:0">Quick start (edit grams any time):</span><button class="btn small" type="button" data-preset="sourdough">+ Country sourdough</button><button class="btn small" type="button" data-preset="baguette">+ Baguette</button><button class="btn small" type="button" data-preset="focaccia">+ Focaccia</button><button class="btn small" type="button" data-preset="sandwich">+ Sandwich loaf</button></div>
     <div class="breads" id="breads"></div>
-    <div class="addbread"><button class="btn" type="button" id="btnAddBread">+ Add a bread</button><span class="hint" id="breadLimitNote"></span></div>
+    <div class="addbread"><button class="btn" type="button" id="btnAddBread">+ Add a bread</button><span class="hint" id="breadLimitNote" aria-live="polite"></span></div>
     <div class="grid" style="margin-top:14px">
       <div><label class="f" for="waste">Dough lost to bowls &amp; scaling (%)</label><input type="text" id="waste" inputmode="decimal" min="0" step="0.5"></div>
     </div>
@@ -291,7 +305,7 @@ footer a{color:var(--ink)}
 <section class="pro" id="proSec" aria-labelledby="hPro"></section>
 </main>
 
-<div class="bar" id="bar"><span id="barTxt"></span><a href="#sheetSec">Sheet ↓</a></div>
+<div class="bar" id="bar" role="region" aria-label="Schedule summary"><span id="barTxt"></span><a href="#sheetSec">Sheet ↓</a></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <footer>
@@ -741,7 +755,7 @@ function renderLevs(force){
   $('levs').innerHTML = o.keys.map(function(k, i){
     var L = levSettings(S, k), a = ' data-lk="' + esc(k) + '"', id = 'lv' + i;
     return (o.keys.length > 1 ? '<p class="sub">' + esc(o.names[k]) + '</p>' : '') + '<div class="grid">'
-      + '<div><label class="f">Feed ratio: starter : flour : water</label><div class="ratio"><input type="text"' + a + ' data-lf="s" value="' + esc(L.s) + '" aria-label="' + esc(o.names[k]) + ' starter parts" inputmode="decimal" min="0" step="any"><span>:</span><input type="text"' + a + ' data-lf="f" value="' + esc(L.f) + '" aria-label="' + esc(o.names[k]) + ' flour parts" inputmode="decimal" min="0" step="any"><span>:</span><input type="text"' + a + ' data-lf="w" value="' + esc(L.w) + '" aria-label="' + esc(o.names[k]) + ' water parts" inputmode="decimal" min="0" step="any"></div></div>'
+      + '<div><span class="f" id="' + id + 'r">Feed ratio: starter : flour : water</span><div class="ratio" role="group" aria-labelledby="' + id + 'r"><input type="text"' + a + ' data-lf="s" value="' + esc(L.s) + '" aria-label="' + esc(o.names[k]) + ' starter parts" inputmode="decimal" min="0" step="any"><span>:</span><input type="text"' + a + ' data-lf="f" value="' + esc(L.f) + '" aria-label="' + esc(o.names[k]) + ' flour parts" inputmode="decimal" min="0" step="any"><span>:</span><input type="text"' + a + ' data-lf="w" value="' + esc(L.w) + '" aria-label="' + esc(o.names[k]) + ' water parts" inputmode="decimal" min="0" step="any"></div></div>'
       + '<div><label class="f" for="' + id + 'k">Extra to keep back (g)</label><input type="text" id="' + id + 'k"' + a + ' data-lf="keep" value="' + esc(L.keep) + '" inputmode="decimal" min="0" step="any">' + (i === 0 ? '<p class="hint">Your next starter, plus a little spare.</p>' : '') + '</div>'
       + '<div><label class="f" for="' + id + 'h">Hours until it\'s ripe</label><input type="text" id="' + id + 'h"' + a + ' data-lf="hours" value="' + esc(L.hours) + '" inputmode="decimal" min="0" step="0.5"></div>'
       + '<div><label class="f" for="' + id + 'f">Flour it\'s fed with</label><input type="text" id="' + id + 'f"' + a + ' data-lf="flour" value="' + esc(L.flour) + '" maxlength="40"></div>'
@@ -777,8 +791,8 @@ function renderSheet(){
   var lastDay = null;
   P.steps.forEach(function(s){
     var d = dayOf(s.t), brk = lastDay !== null && d !== lastDay;
-    var dot = s.load != null ? P.loads[s.load].items.map(function(it){ return '<span class="dot" style="--c:' + it.bread.color + '"></span>'; }).join('') : s.mix ? '<span class="dot" style="--c:' + s.mix.bread.color + '"></span>' : '';
-    h += '<tr' + (brk ? ' class="daybreak"' : '') + '><td><span class="box"></span></td><td class="dy">' + (d !== lastDay ? esc(dayLabel(s.t)) : '') + '</td><td class="t">' + clockOf(s.t) + '</td><td class="what"><b>' + esc(s.what) + '</b>' + (s.detail ? '<br>' + dot + esc(s.detail) : '') + '</td></tr>';
+    var dot = s.load != null ? P.loads[s.load].items.map(function(it){ return '<span class="dot" aria-hidden="true" style="--c:' + it.bread.color + '"></span>'; }).join('') : s.mix ? '<span class="dot" aria-hidden="true" style="--c:' + s.mix.bread.color + '"></span>' : '';
+    h += '<tr' + (brk ? ' class="daybreak"' : '') + '><td><span class="box" aria-hidden="true"></span></td><td class="dy">' + (d !== lastDay ? esc(dayLabel(s.t)) : '') + '</td><td class="t">' + clockOf(s.t) + '</td><td class="what"><b>' + esc(s.what) + '</b>' + (s.detail ? '<br>' + dot + esc(s.detail) : '') + '</td></tr>';
     lastDay = d;
   });
   h += '</tbody></table>';
@@ -794,21 +808,21 @@ function renderSheet(){
   P.levs.forEach(function(lv){
     h += '<h4>' + esc(lv.name) + ' build <small>' + esc(dayLabel(lv.feed)) + ' ' + clockOf(lv.feed) + '</small></h4>';
     h += '<div class="levbox"><div><b>' + fmtG(lv.seed) + '</b><span>ripe starter</span></div><div><b>' + fmtG(lv.flour) + '</b><span>' + esc(lv.flourName) + '</span></div><div><b>' + fmtG(lv.water) + '</b><span>water</span></div><div class="tot"><b>' + fmtG(lv.total) + '</b><span>' + esc(lv.name.toLowerCase()) + '</span></div></div>';
-    h += '<div style="font-size:12.5px">Goes into: ' + lv.per.map(function(x){ return '<span class="dot" style="--c:' + x.color + '"></span>' + esc(x.name) + ' <span class="g">' + fmtG(x.g) + '</span>'; }).join(' · ') + (lv.keep ? ' · keep back <span class="g">' + fmtG(lv.keep) + '</span>' : '') + '</div>';
+    h += '<div style="font-size:12.5px">Goes into: ' + lv.per.map(function(x){ return '<span class="dot" aria-hidden="true" style="--c:' + x.color + '"></span>' + esc(x.name) + ' <span class="g">' + fmtG(x.g) + '</span>'; }).join(' · ') + (lv.keep ? ' · keep back <span class="g">' + fmtG(lv.keep) + '</span>' : '') + '</div>';
   });
 
   /* mixes */
   h += '<h4>Mixes <small>in this order</small></h4><div class="mixes">';
   P.batches.forEach(function(bt, i){
-    h += '<div class="batch" style="--c:' + bt.bread.color + '"><div class="bt"><span><span class="box"></span> ' + (i + 1) + '. ' + esc(bt.bread.name) + (bt.n > 1 ? ' (' + bt.k + ' of ' + bt.n + ')' : '') + '</span><span class="g">' + clockOf(bt.start) + ' · ' + fmtG(bt.g) + ' dough</span></div><div class="mx">' + plural(bt.loaves, 'loaf', 'loaves') + ' · shape ' + clockOf(bt.shapeStart) + ' · ' + (S.day.retard ? 'fridge ' : 'proof ') + clockOf(bt.cold) + '</div><table><tbody>';
+    h += '<div class="batch" style="--c:' + bt.bread.color + '"><div class="bt"><span><span class="box" aria-hidden="true"></span> ' + (i + 1) + '. ' + esc(bt.bread.name) + (bt.n > 1 ? ' (' + bt.k + ' of ' + bt.n + ')' : '') + '</span><span class="g">' + clockOf(bt.start) + ' · ' + fmtG(bt.g) + ' dough</span></div><div class="mx">' + plural(bt.loaves, 'loaf', 'loaves') + ' · shape ' + clockOf(bt.shapeStart) + ' · ' + (S.day.retard ? 'fridge ' : 'proof ') + clockOf(bt.cold) + '</div><table><tbody>';
     bt.lines.forEach(function(l){ h += '<tr><td>' + esc(l.n) + '</td><td class="r g">' + fmtG(l.g) + '</td></tr>'; });
     h += '</tbody></table></div>';
   });
   h += '</div>';
 
   /* divide */
-  h += '<h4>Divide &amp; shape</h4><table><thead><tr><th>Bread</th><th class="r">Loaves</th><th class="r">Scale each at</th></tr></thead><tbody>';
-  P.breads.filter(function(r){ return r.need > 0; }).forEach(function(r){ h += '<tr><td><span class="dot" style="--c:' + r.color + '"></span>' + esc(r.name) + '</td><td class="r g">' + r.count + '</td><td class="r g">' + fmtG(r.portion) + '</td></tr>'; });
+  h += '<h4>Divide &amp; shape</h4><table><thead><tr><th scope="col">Bread</th><th scope="col" class="r">Loaves</th><th scope="col" class="r">Scale each at</th></tr></thead><tbody>';
+  P.breads.filter(function(r){ return r.need > 0; }).forEach(function(r){ h += '<tr><td><span class="dot" aria-hidden="true" style="--c:' + r.color + '"></span>' + esc(r.name) + '</td><td class="r g">' + r.count + '</td><td class="r g">' + fmtG(r.portion) + '</td></tr>'; });
   h += '</tbody></table>';
 
   /* oven */
@@ -903,11 +917,11 @@ function renderPro(){
     h += '<h2 id="hPro">Pro</h2><p class="lead" style="margin-bottom:10px">Unlocked' + (PRO.key.indexOf('gift:') === 0 ? ' with a gift code' : ' for ' + esc(PRO.key)) + '. No bread limit.</p>';
     h += '<p class="sub">Paste this bake\'s orders</p><p class="hint" style="margin-top:0">One line per order item, like <span class="num">2 Country loaf</span>, <span class="num">Seeded x3</span>, or a CSV export with the item and quantity. Lines are matched to your bread names.</p>';
     h += '<textarea id="pasteIn" aria-label="Orders to paste" placeholder="2 Country loaf&#10;Seeded x 1&#10;Olive &amp; rosemary, 3"></textarea>';
-    h += '<div class="row" style="margin-top:8px"><div class="shrink" style="flex:0"><button class="btn primary" type="button" id="btnPaste">Count them up</button></div><div><label class="chk"><input type="checkbox" id="pasteAdd"> Add to the counts already there</label></div></div><p class="actnote" id="pasteNote"></p>';
+    h += '<div class="row" style="margin-top:8px"><div class="shrink" style="flex:0"><button class="btn primary" type="button" id="btnPaste">Count them up</button></div><div><label class="chk"><input type="checkbox" id="pasteAdd"> Add to the counts already there</label></div></div><p class="actnote" id="pasteNote" aria-live="polite"></p>';
     h += '<p class="sub">Saved bake days</p><div class="row"><div><label class="f" for="dayName">Name this plan</label><input type="text" id="dayName" maxlength="40" placeholder="e.g. Friday market"></div><div style="flex:0"><button class="btn" type="button" id="btnSaveDay">Save</button></div></div>';
     var ds = getDays();
     h += '<div class="days">' + (ds.length ? ds.map(function(d, i){ return '<div class="d"><b>' + esc(d.title) + '</b><span class="num" style="font-size:13px">' + esc(d.saved) + '</span><button class="btn small" type="button" data-openday="' + i + '">Open</button><button class="btn small ghost" type="button" data-delday="' + i + '">Delete</button></div>'; }).join('') : '<p class="hint">Nothing saved yet. Save each bake you run (Tuesday pickups, Friday market) and switch between them.</p>') + '</div>';
-    h += '<p class="actnote" id="dayNote"></p>';
+    h += '<p class="actnote" id="dayNote" aria-live="polite"></p>';
     h += '<p class="hint">Everything here is saved on this device only, and a browser can clear it. Now and then, <a href="https://samsbench.com/my/#backup">download a backup file</a>.</p>';
   } else {
     var url = buyUrl();
