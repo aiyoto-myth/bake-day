@@ -7,6 +7,7 @@
 <title>Micro Bakery Production Sheet: Orders to Dough, Levain &amp; Bake Schedule (Free) | Bake Day</title>
 <meta name="description" content="Free micro bakery production planner. Enter your breads and this bake's orders; get total dough, mixer batches, one combined levain build, a clock schedule worked back from oven-out, oven loads, and a printable production sheet. No sign-up.">
 <link rel="canonical" href="https://samsbench.com/bake-day/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2324170E'/%3E%3Cellipse cx='32' cy='38' rx='22' ry='14' fill='%23E8B547'/%3E%3Cpath d='M16 36c6-7 16-7 20 0m-6-4c5-5 13-5 18 1' fill='none' stroke='%239C4A1A' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Bake Day: orders in, production sheet out">
 <meta property="og:description" content="Breads × orders → dough for every mix, one levain build, and a clock schedule back from the time the last loaf leaves the oven. Free, no sign-up.">
@@ -280,6 +281,7 @@ footer a{color:var(--ink)}
   <div class="actions">
     <button class="btn primary" type="button" id="btnPrint">Print the sheet</button>
     <button class="btn" type="button" id="btnCopy">Copy as text</button>
+    <button class="btn" type="button" id="btnCsv">Download CSV</button>
     <button class="btn" type="button" id="btnClearEx" hidden>Clear the example and put in my breads</button>
   </div>
   <p class="actnote" id="actNote" aria-live="polite"></p>
@@ -293,7 +295,7 @@ footer a{color:var(--ink)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <footer>
-  <p>Bake Day works out the numbers from what you type. Check the sheet against your own recipe the first time you use it. Your recipes and orders stay on this device; only the email you type to unlock Pro is sent, to check the purchase. Made by Sam at <a href="https://samsbench.com/?via=bd-footer">Sam's Bench</a>.</p>
+  <p>Bake Day works out the numbers from what you type. Check the sheet against your own recipe the first time you use it. Your recipes and orders stay on this device; only the email you type to unlock Pro is sent, to check the purchase. <a href="https://samsbench.com/?via=bd-footer">All tools at samsbench.com</a>.</p>
 <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p></footer>
 
 <script>
@@ -374,6 +376,7 @@ function levSettings(st, key){ var d = st.lev || {}; var o = (st.levx || {})[key
 /* The whole plan from the state. Pure: same input, same output. Exposed as window.__bd.plan for tests. */
 function plan(st){
   var P = {breads: [], errors: [], notes: [], batches: [], loads: [], steps: [], pull: [], levs: [], lev: null, ok: false};
+  if(num(st.waste) < 0) P.errors.push('Dough loss (%) can\'t be below zero.');
   var waste = pos(st.waste) / 100;
   /* Each differently named levain line ("Levain", "Rye sour") is its own build with its own feed. */
   var LV = {}, lvOrder = [];
@@ -760,10 +763,10 @@ function renderSheet(){
   $('exNote').hidden = !S.example; $('btnClearEx').hidden = !S.example;
   if(!P.pieces){
     el.innerHTML = '<div class="empty"><b>Your bake-day sheet appears here.</b>Fill in a recipe and how many you\'re baking. Or <button class="btn small" type="button" id="btnEmptyEx">see an example bakery</button></div>';
-    $('bar').classList.remove('on'); $('btnPrint').disabled = true; $('btnCopy').disabled = true;
+    $('bar').classList.remove('on'); $('btnPrint').disabled = true; $('btnCopy').disabled = true; if($('btnCsv')) $('btnCsv').disabled = true;
     return P;
   }
-  $('btnPrint').disabled = false; $('btnCopy').disabled = false;
+  $('btnPrint').disabled = false; $('btnCopy').disabled = false; if($('btnCsv')) $('btnCsv').disabled = false;
   var h = '';
   h += '<h3>' + esc(fullDate()) + '</h3>';
   h += '<div class="meta"><span>' + plural(P.pieces, 'loaf', 'loaves') + '</span><span>' + fmtKg(P.dough) + ' dough</span><span>' + P.batches.length + (P.batches.length === 1 ? ' mix' : ' mixes') + '</span><span>' + P.loads.length + (P.loads.length === 1 ? ' oven load' : ' oven loads') + '</span>' + (P.loads.length ? '<span>out by ' + clockOf(P.ready) + '</span>' : '') + '</div>';
@@ -849,6 +852,37 @@ function sheetText(P){
   if(!isPro()) t.push('', 'Made with Bake Day, free at ' + SITE + '?via=text');
   return t.join('\n');
 }
+function csvCell(v){
+  var s = String(v == null ? '' : v);
+  if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function sheetCsv(P){
+  var rows = [['Section', 'Day', 'Time', 'Item', 'Amount / Detail', 'Notes']];
+  P.steps.forEach(function(s){
+    rows.push(['Schedule', dayLabel(s.t), clockOf(s.t), s.what, s.detail || '', '']);
+  });
+  P.pull.forEach(function(p){
+    rows.push(['Weigh Out Total', '', '', p.n, Math.round(p.g) + ' g', p.k]);
+  });
+  P.levs.forEach(function(lv){
+    rows.push(['Levain Build', dayLabel(lv.feed), clockOf(lv.feed), lv.name, Math.round(lv.total) + ' g total', Math.round(lv.seed) + ' g starter + ' + Math.round(lv.flour) + ' g ' + lv.flourName + ' + ' + Math.round(lv.water) + ' g water']);
+  });
+  P.batches.forEach(function(bt, i){
+    var nm = 'Mix ' + (i + 1) + ': ' + bt.bread.name + (bt.n > 1 ? ' (' + bt.k + ' of ' + bt.n + ')' : '');
+    rows.push(['Mix', dayLabel(bt.start), clockOf(bt.start), nm, Math.round(bt.g) + ' g dough', plural(bt.loaves, 'loaf', 'loaves') + '; shape ' + clockOf(bt.shapeStart)]);
+    bt.lines.forEach(function(l){
+      rows.push(['Mix Ingredient', '', '', nm + ' - ' + l.n, Math.round(l.g) + ' g', l.k]);
+    });
+  });
+  P.breads.filter(function(r){ return r.need > 0; }).forEach(function(r){
+    rows.push(['Divide & Shape', '', '', r.name, r.count + ' loaves', Math.round(r.portion) + ' g each']);
+  });
+  P.loads.forEach(function(ld, i){
+    rows.push(['Oven Load', dayLabel(ld.start), clockOf(ld.start), 'Load ' + (i + 1), ld.items.map(function(it){ return it.bread.name + ' x' + it.n; }).join(', '), '']);
+  });
+  return rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+}
 
 /* ---------- render: Pro ---------- */
 function getDays(){ try{ return JSON.parse(localStorage.getItem(DAYSKEY) || '[]'); }catch(e){ return []; } }
@@ -878,8 +912,8 @@ function renderPro(){
   } else {
     var url = buyUrl();
     h += '<h2 id="hPro">Bake Day Pro' + (PRICE ? ' <span class="price">' + esc(PRICE) + ' a month</span>' : '') + '</h2>';
-    h += '<p class="lead" style="margin:4px 0 0">First month free, then ' + esc(PRICE) + ' a month. Cancel any time.</p><ul><li><b>As many breads as you bake.</b> Free stops at ' + FREE_BREADS + '.</li><li><b>Paste your orders</b> from Hotplate, a form or your notes, and the counts fill themselves in.</li><li><b>Save each bake day</b> (Tuesday pickups, Friday market) on this device and switch between them. <a href="https://samsbench.com/my/#backup">Back them up to a file</a>.</li><li>No “made with” line on your printed sheet.</li></ul>';
-    h += url ? '<p><a class="btn primary" data-buy="1" href="' + esc(url) + '" rel="noopener">Get Pro: first month free</a></p>' : '<p class="hint">Pro opens soon. Got a gift code? Enter it below.</p>';
+    h += '<p class="lead" style="margin:4px 0 0">Free includes up to ' + FREE_BREADS + ' breads, full levain math, clock schedule, print, text &amp; CSV export forever. Pro is free for your first month, then ' + esc(PRICE) + ' a month — cancel any time.</p><ul><li><b>As many breads as you bake.</b> Free stops at ' + FREE_BREADS + '.</li><li><b>Paste your orders</b> from Hotplate, a form or your notes, and the counts fill themselves in.</li><li><b>Save each bake day</b> (Tuesday pickups, Friday market) on this device and switch between them. <a href="https://samsbench.com/my/#backup">Back them up to a file</a>.</li><li>No “made with” line on your printed sheet.</li></ul>';
+    h += url ? '<p><a class="btn primary" data-buy="1" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Get Pro: first month free</a></p><p class="hint" style="margin-top:-6px">Secure checkout via Whop in a new tab · Cancel any time · 30-day refunds.</p>' : '<p class="hint">Pro opens soon. Got a gift code? Enter it below.</p>';
     h += '<div class="row" style="margin-top:14px"><div><label class="f" for="licKey">Already have Pro? Enter the email you paid with, or a gift code</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@bakery.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="actnote" id="licNote" aria-live="polite"></p>';
   }
   el.innerHTML = h;
@@ -1065,7 +1099,23 @@ document.addEventListener('click', function(e){
   if(t.id === 'btnCopy'){
     if(!lastPlan || !lastPlan.pieces) return;
     var txt = sheetText(lastPlan), done = function(){ $('actNote').textContent = 'Copied. Paste it into a message to whoever is baking with you.'; track('export-copy'); if(uOwn()) trackU('u-export'); };
-    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ window.prompt('Copy:', txt); done(); }); else { window.prompt('Copy:', txt); done(); }
+    var copyFallback = function(){
+      var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:-1000px;left:-1000px';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try{ ok = document.execCommand('copy'); }catch(err){}
+      ta.remove();
+      if(ok) done(); else { window.prompt('Copy:', txt); done(); }
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, copyFallback); else copyFallback();
+    return;
+  }
+  if(t.id === 'btnCsv'){
+    if(!lastPlan || !lastPlan.pieces) return;
+    var csv = sheetCsv(lastPlan), blob = new Blob([csv], {type: 'text/csv;charset=utf-8'}), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'bake-day-' + (S.day.date || isoDate(new Date())) + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    $('actNote').textContent = 'CSV downloaded.';
+    if(uOwn()) trackU('u-export');
     return;
   }
   if(t.id === 'btnLic'){
@@ -1116,6 +1166,7 @@ document.addEventListener('click', function(e){
   if(t.matches('a[data-buy]')){ track('buy-click'); return; }
 });
 document.addEventListener('auxclick', function(e){ var a = e.target.closest && e.target.closest('a[data-buy]'); if(a) track('buy-click'); });
+document.addEventListener('keydown', function(e){ if(e.target && e.target.id === 'licKey' && e.key === 'Enter'){ e.preventDefault(); var btn = $('btnLic'); if(btn && !btn.disabled) btn.click(); } });
 /* Pro section seen: counted once per tab when at least half of it is on screen */
 if('IntersectionObserver' in window){
   var BOUGHT = /[?&]bought=1/.test(location.search);
